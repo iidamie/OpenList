@@ -223,6 +223,7 @@ func SharingDown(c *gin.Context) {
 			}
 		}
 		link, obj, err := op.Link(c.Request.Context(), storage, actualPath, model.LinkArgs{
+			IP:     c.ClientIP(),
 			Header: c.Request.Header,
 			Type:   c.Query("type"),
 		})
