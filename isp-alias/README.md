@@ -20,3 +20,5 @@
 构建：isp-alias 分支 push 触发 Build OpenList ISP Alias，Linux ARM64/AMD64 使用 GitHub 标准原生 runner。Actions 会先通过固定 ip2region revision 安装依赖，再获取标准前端、运行测试并编译；二进制和 SHA256 文件上传为 artifacts。首次真实网盘集成测试尚未完成。为避免意外发布，原上游 workflow 仅在此分支移到 .github/upstream-workflows/，其他分支历史不变。
 
 本驱动源码采用 AGPL-3.0-or-later。上游和第三方依赖保留各自许可证。
+
+CI: each push to this branch builds both Linux architectures; the artifacts are available on the run summary page.
