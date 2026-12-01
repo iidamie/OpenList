@@ -51,11 +51,11 @@ func (d *ISPAlias) Init(ctx context.Context) error {
  for _, pair := range []struct{ r route; p string }{{oneDrive,d.OneDrivePath},{cmcc,d.MobilePath},{ctcc,d.TelecomPath},{cucc,d.UnicomPath}} {
   if strings.TrimSpace(pair.p)=="" && pair.r!=oneDrive {continue}
   p,e:=validateRoot(pair.p,mount); if e!=nil{return e}
-  for _, existing:=range d.roots {if within(existing,p)||within(p,existing){return fmt.Errorf("overlapping source paths")}}
+  for _, existing:=range d.roots {if within(existing,p)||within(p,existing){return fmt.Errorf("ISP Alias: overlapping source paths")}}
   d.roots[pair.r]=p
   paths=append(paths,"mirror:"+p)
  }
- d.FileConsistencyCheck=true
+
 	d.rootOrder = make([]string, 0, len(paths))
 	d.pathMap = make(map[string][]string)
 	for _, path := range paths {
@@ -73,7 +73,7 @@ func (d *ISPAlias) Init(ctx context.Context) error {
 
 	switch len(d.rootOrder) {
 	case 0:
-		return errors.New("paths is required")
+		return errors.New("ISP Alias: paths is required")
 	case 1:
 		paths := d.pathMap[d.rootOrder[0]]
 		roots := make(BalancedObjs, 0, len(paths))
@@ -544,8 +544,8 @@ func (d *ISPAlias) validateSource(p string) error {
   if !within(root,p){continue}
   a,_,e:=op.GetStorageAndActualPath(root);if e!=nil{return e}
   b,_,e:=op.GetStorageAndActualPath(p);if e!=nil{return e}
-  if a.GetStorage().MountPath!=b.GetStorage().MountPath||b.Config().Name=="Alias"||b.Config().Name=="ISP Alias"{return fmt.Errorf("unsupported alias or nested source")}
+  if a.GetStorage().MountPath!=b.GetStorage().MountPath||b.Config().Name=="Alias"||b.Config().Name=="ISP Alias"{return fmt.Errorf("ISP Alias: unsupported alias or nested source")}
   return nil
  }
- return fmt.Errorf("path outside configured sources")
+ return fmt.Errorf("ISP Alias: path outside configured sources")
 }

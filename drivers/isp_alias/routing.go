@@ -96,11 +96,11 @@ func classifyIP(raw string, lookup func(netip.Addr) (string, error)) route {
 // backslashes to avoid normalization differences between storage drivers.
 func canonical(p string) (string, error) {
 	if !strings.HasPrefix(p, "/") || strings.ContainsAny(p, "\\\x00\r\n") {
-		return "", fmt.Errorf("invalid absolute storage path")
+		return "", fmt.Errorf("ISP Alias: invalid absolute storage path")
 	}
 	for _, part := range strings.Split(p, "/") {
 		if part == "." || part == ".." {
-			return "", fmt.Errorf("dot path component is not allowed")
+			return "", fmt.Errorf("ISP Alias: dot path component is not allowed")
 		}
 	}
 	return path.Clean(p), nil
@@ -112,13 +112,13 @@ func validateRoot(root, mount string) (string, error) {
 		return "", err
 	}
 	if within(root, mount) || within(mount, root) {
-		return "", fmt.Errorf("source overlaps ISP Alias mount")
+		return "", fmt.Errorf("ISP Alias: source overlaps ISP Alias mount")
 	}
 	return root, nil
 }
 func childPath(dir, name string) (string, error) {
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00\r\n") {
-		return "", fmt.Errorf("invalid object name")
+		return "", fmt.Errorf("ISP Alias: invalid object name")
 	}
 	return path.Join(dir, name), nil
 }

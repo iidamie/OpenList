@@ -1,3 +1,7 @@
 # ISP Alias v0.2
 
 Based on the complete OpenList v4.2.10 Alias driver. Configure OneDrive and three optional ISP paths. Existing Alias conflict policies are used for file operations; all_strict is the new default for writes and uploads. Existing explicitly saved policies are respected. All target directories must exist. Uploads use upstream Alias sequential fanout, not durable async replication; partial success is possible. Normal downloads prefer the classified ISP and fall back to OneDrive on link generation failure; OneDrive metadata is required. Directory listing merges backend entries as upstream Alias does. Archive operations retain upstream Alias behavior, not ISP routing. DB setup: bash isp-alias/download-db.sh /opt/openlist/geoip. Real provider tests pending.
+
+## Frontend localization
+
+The v4.2.10 frontend is checked out at its exact upstream commit, official release locale resources are restored, and frontend-locales.json is merged before compiling the embedded web UI. ISP Alias supports English, Simplified Chinese and Traditional Chinese; other locales fall back to English. Tagged ISP Alias API errors have localized notifications. Other backend messages and logs remain upstream English. Leave cdn and dist_dir empty in the server config to use this embedded customized frontend. Existing storage IDs and JSON setting names are unchanged. The new-upload default is all_strict; explicitly saved policies are retained. File consistency is enabled by default and the switch controls Alias file operations; download checks remain mandatory.
