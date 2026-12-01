@@ -60,10 +60,16 @@ func Proxy(c *gin.Context) {
 				return
 			}
 		}
-		link, file, err := fs.Link(c.Request.Context(), rawPath, model.LinkArgs{
+		linkArgs := model.LinkArgs{
 			Header: c.Request.Header,
 			Type:   c.Query("type"),
-		})
+		}
+		// ISP Alias requires the real client IP for per-request routing and link cache keys.
+		if storage.Config().Name == "ISP Alias" {
+			linkArgs.IP = c.ClientIP()
+			c.Header("Cache-Control", "private, no-store")
+		}
+		link, file, err := fs.Link(c.Request.Context(), rawPath, linkArgs)
 		if err != nil {
 			common.ErrorPage(c, err, 500)
 			return
