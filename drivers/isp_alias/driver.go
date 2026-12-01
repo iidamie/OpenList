@@ -312,10 +312,9 @@ func (d *ISPAlias) Link(ctx context.Context, file model.Obj, args model.LinkArgs
    if args.Type!=""{q.Set("type",args.Type)}
    return &model.Link{URL:strings.TrimRight(common.GetApiUrl(ctx),"/")+"/p"+utils.EncodePath(full,true)+"?"+q.Encode(),Expiration:&ttl},nil
   }
-  result:=link.Clone()
-  result.Header=link.Header.Clone()
-  if link.Expiration!=nil&&*link.Expiration<ttl{ttl=*link.Expiration}
-  result.Expiration=&ttl
+  result:=cloneRoutedLink(link)
+  // Clone owns the acquired backend link. Never attach an expiration to it.
+  // IP/UA cache isolation is provided by ResolveLinkCacheMode.
   if !args.Redirect{
    if d.DownloadConcurrency>0{result.Concurrency=d.DownloadConcurrency}
    if d.DownloadPartSize>0{result.PartSize=d.DownloadPartSize*utils.KB}
@@ -548,4 +547,10 @@ func (d *ISPAlias) validateSource(p string) error {
   return nil
  }
  return fmt.Errorf("ISP Alias: path outside configured sources")
+}
+
+func cloneRoutedLink(link *model.Link) *model.Link {
+ result := link.Clone()
+ result.Header = link.Header.Clone()
+ return result
 }
