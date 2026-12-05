@@ -31,6 +31,8 @@ for locale in sorted(lang_root.iterdir()):
     if "Alias" not in data or not isinstance(data.get("drivers"), dict):
         raise SystemExit(f"Unexpected upstream dictionary schema: {source}")
     data["ISP Alias"] = patch["items"]
+    data["Alias"]["upload_concurrency"] = patch["items"]["upload_concurrency"]
+    data["Alias"]["upload_concurrency-tips"] = patch["items"]["upload_concurrency-tips"]
     data["drivers"]["ISP Alias"] = patch["label"]
     source.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     seen.add(group)

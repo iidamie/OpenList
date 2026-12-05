@@ -121,7 +121,8 @@ func isConsistent(a, b model.Obj) bool {
 }
 
 func (d *Alias) getAllObjs(ctx context.Context, bObj model.Obj, ifContinue func(err error) (bool, error)) (BalancedObjs, error) {
-	objs := bObj.(BalancedObjs)
+	objs := append(BalancedObjs(nil), bObj.(BalancedObjs)...)
+	// Avoid mutating shared root and directory objects.
 	length := 0
 	for _, o := range objs {
 		var err error

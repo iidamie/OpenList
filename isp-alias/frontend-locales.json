@@ -61,7 +61,11 @@
         "dot path component is not allowed": "ISP Alias: dot path component is not allowed",
         "source overlaps ISP Alias mount": "ISP Alias: source overlaps ISP Alias mount",
         "invalid object name": "ISP Alias: invalid object name"
-      }
+      },
+      "upload_concurrency": "Upload concurrency",
+      "upload_concurrency-tips": "Maximum concurrent destinations per file (1–4). ISP Alias defaults to 4, Alias to 1.",
+      "remote_upload_path": "Remote upload path",
+      "remote_upload_path-tips": "Local OpenList mount of the remote Alias for all configured mirrors. Same upstream URL required. Empty means individual uploads."
     }
   },
   "zh-cn": {
@@ -126,7 +130,11 @@
         "dot path component is not allowed": "ISP Alias：路径不允许包含 . 或 .. 组件",
         "source overlaps ISP Alias mount": "ISP Alias：来源路径不能与 ISP Alias 挂载路径重叠",
         "invalid object name": "ISP Alias：文件或目录名称无效"
-      }
+      },
+      "upload_concurrency": "上传并发数",
+      "upload_concurrency-tips": "每个文件同时上传的目标数（1–4）。ISP Alias 默认 4，普通 Alias 默认 1。",
+      "remote_upload_path": "远端统一上传路径",
+      "remote_upload_path-tips": "远端 Alias 的本地 OpenList 挂载路径，远端须向所有配置的运营商镜像上传，上游地址须相同。留空则分别上传。"
     }
   },
   "zh-tw": {
@@ -191,7 +199,11 @@
         "dot path component is not allowed": "ISP Alias：路徑不允許包含 . 或 .. 元件",
         "source overlaps ISP Alias mount": "ISP Alias：來源路徑不能與 ISP Alias 掛載路徑重疊",
         "invalid object name": "ISP Alias：檔案或目錄名稱無效"
-      }
+      },
+      "upload_concurrency": "上傳並行數",
+      "upload_concurrency-tips": "每個檔案同時上傳的目標數（1–4）。ISP Alias 預設 4，普通 Alias 預設 1。",
+      "remote_upload_path": "遠端統一上傳路徑",
+      "remote_upload_path-tips": "遠端 Alias 的本機 OpenList 掛載路徑，遠端須向所有設定的電信業者鏡像上傳，上游網址須相同。留空則分別上傳。"
     }
   }
 }

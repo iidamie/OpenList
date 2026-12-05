@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	 "sync"
  "time"
  "github.com/lionsoul2014/ip2region/binding/golang/xdb"
@@ -19,7 +18,6 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/internal/model"
 	"github.com/OpenListTeam/OpenList/v4/internal/op"
 	"github.com/OpenListTeam/OpenList/v4/internal/sign"
-	"github.com/OpenListTeam/OpenList/v4/internal/stream"
 	"github.com/OpenListTeam/OpenList/v4/pkg/utils"
 	"github.com/OpenListTeam/OpenList/v4/server/common"
 )
@@ -56,6 +54,12 @@ func (d *ISPAlias) Init(ctx context.Context) error {
   paths=append(paths,"mirror:"+p)
  }
 
+ if strings.TrimSpace(d.RemoteUploadPath)!=""{
+  p,e:=validateRoot(d.RemoteUploadPath,mount)
+  if e!=nil{return e}
+  for _,r:=range d.roots{if within(r,p)||within(p,r){return fmt.Errorf("ISP Alias: remote upload path overlaps a download source")}}
+  d.RemoteUploadPath=p
+ }else{d.RemoteUploadPath=""}
 	d.rootOrder = make([]string, 0, len(paths))
 	d.pathMap = make(map[string][]string)
 	for _, path := range paths {
@@ -399,41 +403,28 @@ func (d *ISPAlias) Remove(ctx context.Context, obj model.Obj) error {
 }
 
 func (d *ISPAlias) Put(ctx context.Context, dstDir model.Obj, s model.FileStreamer, up driver.UpdateProgress) error {
-	objs, err := d.getPutObjs(ctx, dstDir)
-	if err == nil {
-		if len(objs) == 1 {
-			storage, reqActualPath, err := op.GetStorageAndActualPath(objs.GetPath())
-			if err != nil {
-				return err
-			}
-			return op.Put(ctx, storage, reqActualPath, &stream.FileStream{
-				Obj:      s,
-				Mimetype: s.GetMimetype(),
-				Reader:   s,
-			}, up)
-		} else {
-			file, err := s.CacheFullAndWriter(nil, nil)
-			if err != nil {
-				return err
-			}
-			count := float64(len(objs) + 1)
-			up(100 / count)
-			for i, obj := range objs {
-				err = errors.Join(err, fs.PutDirectly(ctx, obj.GetPath(), &stream.FileStream{
-					Obj:      s,
-					Mimetype: s.GetMimetype(),
-					Reader:   file,
-				}))
-				up(float64(i+2) / float64(count) * 100)
-				_, e := file.Seek(0, io.SeekStart)
-				if e != nil {
-					return errors.Join(err, e)
-				}
-			}
-			return err
-		}
-	}
-	return err
+ objs,err:=d.getPutObjs(ctx,dstDir)
+ if err!=nil{return err}
+ paths:=make([]string,0,len(objs))
+ for _,obj:=range objs{
+  if err:=d.validateSource(obj.GetPath());err!=nil{return err}
+  paths=append(paths,obj.GetPath())
+ }
+ targets,grouped,err:=d.planUpload(paths)
+ if err!=nil{return err}
+ if len(grouped)>0{
+  log.Infof("ISP Alias upload: remote fanout to %s (%d mirrors, one transfer)",d.RemoteUploadPath,len(grouped))
+  defer func(){
+   for _,p:=range grouped{
+    if st,actual,e:=op.GetStorageAndActualPath(p);e==nil{
+     op.Cache.InvalidateUploadedFile(st,stdpath.Join(actual,s.GetName()))
+    }
+   }
+  }()
+ }
+ n:=d.UploadConcurrency
+ if n<=0{n=4}
+ return fs.FanoutUpload(ctx,"ISP Alias",targets,s,up,n)
 }
 
 func (d *ISPAlias) PutURL(ctx context.Context, dstDir model.Obj, name, url string) error {

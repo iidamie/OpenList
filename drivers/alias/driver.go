@@ -417,41 +417,13 @@ func (d *Alias) Remove(ctx context.Context, obj model.Obj) error {
 }
 
 func (d *Alias) Put(ctx context.Context, dstDir model.Obj, s model.FileStreamer, up driver.UpdateProgress) error {
-	objs, err := d.getPutObjs(ctx, dstDir)
-	if err == nil {
-		if len(objs) == 1 {
-			storage, reqActualPath, err := op.GetStorageAndActualPath(objs.GetPath())
-			if err != nil {
-				return err
-			}
-			return op.Put(ctx, storage, reqActualPath, &stream.FileStream{
-				Obj:      s,
-				Mimetype: s.GetMimetype(),
-				Reader:   s,
-			}, up)
-		} else {
-			file, err := s.CacheFullAndWriter(nil, nil)
-			if err != nil {
-				return err
-			}
-			count := float64(len(objs) + 1)
-			up(100 / count)
-			for i, obj := range objs {
-				err = errors.Join(err, fs.PutDirectly(ctx, obj.GetPath(), &stream.FileStream{
-					Obj:      s,
-					Mimetype: s.GetMimetype(),
-					Reader:   file,
-				}))
-				up(float64(i+2) / float64(count) * 100)
-				_, e := file.Seek(0, io.SeekStart)
-				if e != nil {
-					return errors.Join(err, e)
-				}
-			}
-			return err
-		}
-	}
-	return err
+ objs,err:=d.getPutObjs(ctx,dstDir)
+ if err!=nil{return err}
+ paths:=make([]string,0,len(objs))
+ for _,obj:=range objs{paths=append(paths,obj.GetPath())}
+ n:=d.UploadConcurrency
+ if n<=0{n=1}
+ return fs.FanoutUpload(ctx,"Alias",paths,s,up,n)
 }
 
 func (d *Alias) PutURL(ctx context.Context, dstDir model.Obj, name, url string) error {

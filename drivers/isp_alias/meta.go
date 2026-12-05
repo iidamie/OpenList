@@ -14,6 +14,8 @@ type Addition struct {
  IPv6DB string `json:"ipv6_db" default:"/opt/openlist/geoip/ip2region_v6.xdb" help:"Absolute server filesystem path of the IPv6 ip2region XDB database. Missing or invalid databases fall back to OneDrive."`
  RequireCommonHash bool `json:"require_common_hash" type:"bool" default:"false" help:"Require at least one matching common hash for mirror downloads. Otherwise matching size and all available common hashes are sufficient."`
  LogRoutes bool `json:"log_routes" type:"bool" default:"false" help:"Log the classified ISP and selected source, without client IP or signed download links."`
+ UploadConcurrency int `json:"upload_concurrency" type:"number" default:"4" help:"Maximum concurrent upload destinations per file (1-4)."`
+ RemoteUploadPath string `json:"remote_upload_path" help:"Local mount of the remote Alias which writes to all configured ISP mirrors; must use the same OpenList upstream URL. Leave empty for individual uploads."`
 	ReadConflictPolicy string `json:"-"`
 	WriteConflictPolicy  string `json:"write_conflict_policy" type:"select" options:"disabled,first,deterministic,deterministic_or_all,all,all_strict" default:"all_strict" help:"How the driver handles identical backend paths when renaming, removing, or making directories."`
 	PutConflictPolicy    string `json:"put_conflict_policy" type:"select" options:"disabled,first,deterministic,deterministic_or_all,all,all_strict,random,quota,quota_strict" default:"all_strict" help:"How the driver handles identical backend paths when uploading, copying, moving, or decompressing."`

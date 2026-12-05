@@ -63,6 +63,13 @@ func (cm *CacheManager) DeleteDirectory(storage driver.Driver, dirPath string) {
 	cm.dirCache.Delete(Key(storage, dirPath))
 }
 
+// InvalidateUploadedFile invalidates local metadata and link cache after
+// a write through a different mount of the same upstream server.
+func (cm *CacheManager) InvalidateUploadedFile(storage driver.Driver,filePath string){
+ cm.DeleteDirectory(storage,stdpath.Dir(filePath))
+ cm.linkCache.DeleteKey(Key(storage,filePath))
+}
+
 // remove object from dirCache.
 // if it's a directory, remove all its children from dirCache too.
 // if it's a file, remove its link from linkCache.
