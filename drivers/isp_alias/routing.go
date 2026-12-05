@@ -14,46 +14,52 @@ const (
 	cmcc     route = "cmcc"
 	ctcc     route = "ctcc"
 	cucc     route = "cucc"
+ cnOther route = "cn_other"
+ overseas route = "overseas"
+ unknown route = "unknown"
 )
 
-// Only the country and carrier fields are considered. The region database may
-// use either the old country|region|province|city|ISP format or the newer
-// country|province|city|ISP|ISO-country format. Unknown or ambiguous is default.
+// Distinguish a known non-mainland country, an identified mainland
+// address with another/unknown ISP, and an unclassified address. The
+// database has both old and new region formats.
 func classifyRegion(region string) route {
-	fields := strings.Split(region, "|")
-	if len(fields) != 4 && len(fields) != 5 {
-		return oneDrive
-	}
-	for i := range fields {
-		fields[i] = strings.ToLower(strings.TrimSpace(fields[i]))
-	}
-	switch fields[0] {
-	case "中国", "中国大陆", "china", "cn", "中华人民共和国":
-	default:
-		return oneDrive
-	}
-	for _, field := range fields[1:] {
-		switch field {
-		case "香港", "澳门", "澳門", "台湾", "臺灣", "香港特别行政区", "澳门特别行政区", "台湾省", "hong kong", "macao", "macau", "taiwan", "hk", "mo", "tw":
-			return oneDrive
-		}
-	}
-	isp := fields[len(fields)-1]
-	if len(fields) == 5 && len(isp) == 2 && isp[0] >= 'a' && isp[0] <= 'z' && isp[1] >= 'a' && isp[1] <= 'z' {
-		if isp != "cn" {
-			return oneDrive
-		}
-		isp = fields[3]
-	}
-	switch isp {
-	case "移动", "中国移动", "中国移动通信", "中国移动通信集团", "中国移动通信集团有限公司", "cmcc", "china mobile", "china mobile communications", "china mobile communications corporation", "china mobile communications group co., ltd.", "铁通", "中国铁通", "中移铁通":
-		return cmcc
-	case "电信", "中国电信", "中国电信集团", "中国电信集团有限公司", "中国电信股份有限公司", "ctcc", "china telecom", "china telecom corporation limited", "chinanet":
-		return ctcc
-	case "联通", "中国联通", "中国联合网络通信", "中国联合网络通信集团有限公司", "中国联合网络通信有限公司", "cucc", "china unicom", "china unicom china169 backbone", "china unicom network":
-		return cucc
-	}
-	return oneDrive
+ fields:=strings.Split(region,"|")
+ if len(fields)!=4&&len(fields)!=5{return unknown}
+ for i:=range fields{fields[i]=strings.ToLower(strings.TrimSpace(fields[i]))}
+ country:=fields[0]
+ switch country{
+ case "","0","-","unknown","未知","未知地区","未知国家","内网","局域网","保留地址","reserved","private","invalid":
+  return unknown
+ }
+ mainland:=false
+ switch country{
+ case "中国","中国大陆","china","cn","中华人民共和国":mainland=true
+ }
+ isp:=fields[len(fields)-1]
+ iso:=""
+ if len(fields)==5&&len(isp)==2&&isp[0]>='a'&&isp[0]<='z'&&isp[1]>='a'&&isp[1]<='z'{
+  iso=isp;isp=fields[3]
+ }
+ for _,field:=range fields{
+  switch field{
+  case "香港","澳门","澳門","台湾","臺灣","香港特别行政区","香港特別行政區","澳门特别行政区","澳門特別行政區","台湾省","臺灣省","中国香港","中国澳门","中国台湾","中國香港","中國澳門","中國臺灣","hong kong","hong kong sar","macao","macau","taiwan","hk","mo","tw":
+   return overseas
+  }
+ }
+ if !mainland{
+  if iso=="cn"{return unknown}
+  return overseas
+ }
+ if iso!=""&&iso!="cn"{return unknown}
+ switch isp {
+ case "移动", "中国移动", "中国移动通信", "中国移动通信集团", "中国移动通信集团有限公司", "cmcc", "china mobile", "china mobile communications", "china mobile communications corporation", "china mobile communications group co., ltd.", "铁通", "中国铁通", "中移铁通":
+  return cmcc
+ case "电信", "中国电信", "中国电信集团", "中国电信集团有限公司", "中国电信股份有限公司", "ctcc", "china telecom", "china telecom corporation limited", "chinanet":
+  return ctcc
+ case "联通", "中国联通", "中国联合网络通信", "中国联合网络通信集团有限公司", "中国联合网络通信有限公司", "cucc", "china unicom", "china unicom china169 backbone", "china unicom network":
+  return cucc
+ default:return cnOther
+ }
 }
 
 var special = []netip.Prefix{
@@ -81,15 +87,11 @@ func publicIP(s string) (netip.Addr, bool) {
 	return ip, true
 }
 func classifyIP(raw string, lookup func(netip.Addr) (string, error)) route {
-	ip, ok := publicIP(raw)
-	if !ok || lookup == nil {
-		return oneDrive
-	}
-	region, err := lookup(ip)
-	if err != nil {
-		return oneDrive
-	}
-	return classifyRegion(region)
+ ip,ok:=publicIP(raw)
+ if !ok||lookup==nil{return unknown}
+ region,err:=lookup(ip)
+ if err!=nil{return unknown}
+ return classifyRegion(region)
 }
 
 // Virtual path is not a host filesystem path. Reject ambiguous components and

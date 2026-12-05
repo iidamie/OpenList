@@ -31,6 +31,7 @@ type ISPAlias struct {
  geoMu sync.RWMutex
  geo *database
  roots map[route]string
+ downloadPolicy downloadPolicy
 }
 
 func (d *ISPAlias) Config() driver.Config {
@@ -42,6 +43,9 @@ func (d *ISPAlias) GetAddition() driver.Additional {
 }
 
 func (d *ISPAlias) Init(ctx context.Context) error {
+ policy,err:=makeDownloadPolicy(d.Addition)
+ if err!=nil{return err}
+ d.downloadPolicy=policy
 	d.roots = make(map[route]string)
  paths := make([]string,0,4)
  mount, err := canonical(d.MountPath)
@@ -277,7 +281,7 @@ func (d *ISPAlias) List(ctx context.Context, dir model.Obj, args model.ListArgs)
 
 func (d *ISPAlias) Link(ctx context.Context, file model.Obj, args model.LinkArgs) (*model.Link,error) {
  d.geoMu.RLock()
- selected:=oneDrive
+ selected:=unknown
  if d.geo!=nil {selected=classifyIP(args.IP,d.geo.lookup)}
  d.geoMu.RUnlock()
  files,ok:=file.(BalancedObjs); if !ok||len(files)==0{return nil,errs.ObjectNotFound}
@@ -290,8 +294,7 @@ func (d *ISPAlias) Link(ctx context.Context, file model.Obj, args model.LinkArgs
  if e:=d.validateSource(primaryPath);e!=nil{return nil,e}
  primary,e:=fs.Get(ctx,primaryPath,&fs.GetArgs{NoLog:true})
  if e!=nil{return nil,e}
- candidates:=[]route{oneDrive}
- if selected!=oneDrive&&d.roots[selected]!=""{candidates=[]route{selected,oneDrive}}
+ candidates:=d.downloadPolicy.candidates(selected,d.roots,args.IP,args.Header.Get("User-Agent"),rel,d.MountPath)
  for _,r:=range candidates {
   if e:=ctx.Err();e!=nil{return nil,e}
   p:=stdpath.Join(d.roots[r],rel)

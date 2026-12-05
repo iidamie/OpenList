@@ -5,15 +5,15 @@
       "onedrive_path": "OneDrive primary storage path",
       "onedrive_path-tips": "Primary directory and fallback download source. Use an existing OpenList virtual path, e.g. /onedrive1/alias.",
       "mobile_path": "China Mobile storage path",
-      "mobile_path-tips": "Mirror for mainland China Mobile clients. Leave empty to use OneDrive.",
+      "mobile_path-tips": "Leave empty to skip this source and follow the configured fallback.",
       "telecom_path": "China Telecom storage path",
-      "telecom_path-tips": "Mirror for mainland China Telecom clients. Leave empty to use OneDrive.",
+      "telecom_path-tips": "Leave empty to skip this source and follow the configured fallback.",
       "unicom_path": "China Unicom storage path",
-      "unicom_path-tips": "Mirror for mainland China Unicom clients. Leave empty to use OneDrive.",
+      "unicom_path-tips": "Leave empty to skip this source and follow the configured fallback.",
       "ipv4_db": "IPv4 geolocation database",
-      "ipv4_db-tips": "Absolute server filesystem path of the IPv4 ip2region XDB database. Missing or invalid databases fall back to OneDrive.",
+      "ipv4_db-tips": "Missing or invalid databases use the unknown-IP route.",
       "ipv6_db": "IPv6 geolocation database",
-      "ipv6_db-tips": "Absolute server filesystem path of the IPv6 ip2region XDB database. Missing or invalid databases fall back to OneDrive.",
+      "ipv6_db-tips": "Missing or invalid databases use the unknown-IP route.",
       "require_common_hash": "Require common hash",
       "require_common_hash-tips": "Require at least one matching common hash for mirror downloads. Otherwise matching size and all available common hashes are sufficient.",
       "log_routes": "Log download routing",
@@ -60,7 +60,11 @@
         "invalid absolute storage path": "ISP Alias: invalid absolute storage path",
         "dot path component is not allowed": "ISP Alias: dot path component is not allowed",
         "source overlaps ISP Alias mount": "ISP Alias: source overlaps ISP Alias mount",
-        "invalid object name": "ISP Alias: invalid object name"
+        "invalid object name": "ISP Alias: invalid object name",
+        "invalid download fallback policy": "Invalid download fallback policy",
+        "invalid download routing source": "Invalid download routing source",
+        "invalid or duplicate download routing rule": "Invalid or duplicate download routing rule",
+        "invalid download routing rule": "Invalid download routing rule"
       },
       "upload_concurrency": "Upload concurrency",
       "upload_concurrency-tips": "Maximum concurrent destinations per file (1–4). ISP Alias defaults to 4, Alias to 1.",
@@ -69,7 +73,75 @@
       "client_direct_upload": "Direct upload",
       "client_direct_upload-tips": "Use the selected native upload method on the upstream OpenList.",
       "client_upload_url": "Public browser upload URL",
-      "client_upload_url-tips": "Public HTTPS base URL. Empty uses the configured OpenList URL if HTTPS."
+      "client_upload_url-tips": "Public HTTPS base URL. Empty uses the configured OpenList URL if HTTPS.",
+      "mobile_route": "Mobile IP route",
+      "mobile_route-tips": "Choose the preferred source. Random pools try configured members in stable pseudo-random order, then fall back to primary.",
+      "mobile_routes": {
+        "onedrive": "Primary storage (OneDrive)",
+        "cmcc": "Mobile storage",
+        "ctcc": "Telecom storage",
+        "cucc": "Unicom storage",
+        "random_isp": "Random ISP storage",
+        "random_all": "Random across all sources"
+      },
+      "telecom_route": "Telecom IP route",
+      "telecom_route-tips": "Choose the preferred source. Random pools try configured members in stable pseudo-random order, then fall back to primary.",
+      "telecom_routes": {
+        "onedrive": "Primary storage (OneDrive)",
+        "cmcc": "Mobile storage",
+        "ctcc": "Telecom storage",
+        "cucc": "Unicom storage",
+        "random_isp": "Random ISP storage",
+        "random_all": "Random across all sources"
+      },
+      "unicom_route": "Unicom IP route",
+      "unicom_route-tips": "Choose the preferred source. Random pools try configured members in stable pseudo-random order, then fall back to primary.",
+      "unicom_routes": {
+        "onedrive": "Primary storage (OneDrive)",
+        "cmcc": "Mobile storage",
+        "ctcc": "Telecom storage",
+        "cucc": "Unicom storage",
+        "random_isp": "Random ISP storage",
+        "random_all": "Random across all sources"
+      },
+      "china_other_route": "Other mainland China IP route",
+      "china_other_route-tips": "Choose the preferred source. Random pools try configured members in stable pseudo-random order, then fall back to primary.",
+      "china_other_routes": {
+        "onedrive": "Primary storage (OneDrive)",
+        "cmcc": "Mobile storage",
+        "ctcc": "Telecom storage",
+        "cucc": "Unicom storage",
+        "random_isp": "Random ISP storage",
+        "random_all": "Random across all sources"
+      },
+      "overseas_route": "Non-mainland IP route",
+      "overseas_route-tips": "Choose the preferred source. Random pools try configured members in stable pseudo-random order, then fall back to primary.",
+      "overseas_routes": {
+        "onedrive": "Primary storage (OneDrive)",
+        "cmcc": "Mobile storage",
+        "ctcc": "Telecom storage",
+        "cucc": "Unicom storage",
+        "random_isp": "Random ISP storage",
+        "random_all": "Random across all sources"
+      },
+      "unknown_route": "Unknown IP route",
+      "unknown_route-tips": "Choose the preferred source. Random pools try configured members in stable pseudo-random order, then fall back to primary.",
+      "unknown_routes": {
+        "onedrive": "Primary storage (OneDrive)",
+        "cmcc": "Mobile storage",
+        "ctcc": "Telecom storage",
+        "cucc": "Unicom storage",
+        "random_isp": "Random ISP storage",
+        "random_all": "Random across all sources"
+      },
+      "download_fallback_policy": "Download fallback policy",
+      "download_fallback_policy-tips": "Applies after the configured candidate list fails.",
+      "download_fallback_policys": {
+        "primary": "Primary storage only",
+        "other_isp_then_primary": "Remaining ISP mirrors, then primary"
+      },
+      "download_route_rules": "Advanced download routing rules",
+      "download_route_rules-tips": "Optional ordered overrides, one category=source,source per line. Categories: cmcc,ctcc,cucc,cn_other,overseas,unknown. Sources: onedrive,cmcc,ctcc,cucc,random_isp,random_all. Example: cn_other=ctcc,cmcc,cucc"
     }
   },
   "zh-cn": {
@@ -78,15 +150,15 @@
       "onedrive_path": "OneDrive 主存储路径",
       "onedrive_path-tips": "主目录及默认下载来源。填写已存在的 OpenList 虚拟路径，例如 /onedrive1/alias。",
       "mobile_path": "中国移动存储路径",
-      "mobile_path-tips": "中国大陆移动用户的镜像存储路径。留空时使用 OneDrive。",
+      "mobile_path-tips": "留空时跳过该来源，按照配置的策略回退。",
       "telecom_path": "中国电信存储路径",
-      "telecom_path-tips": "中国大陆电信用户的镜像存储路径。留空时使用 OneDrive。",
+      "telecom_path-tips": "留空时跳过该来源，按照配置的策略回退。",
       "unicom_path": "中国联通存储路径",
-      "unicom_path-tips": "中国大陆联通用户的镜像存储路径。留空时使用 OneDrive。",
+      "unicom_path-tips": "留空时跳过该来源，按照配置的策略回退。",
       "ipv4_db": "IPv4 归属地数据库",
-      "ipv4_db-tips": "服务器上 IPv4 ip2region XDB 数据库的绝对路径。数据库缺失或无效时回退到 OneDrive。",
+      "ipv4_db-tips": "数据库缺失或无效时使用未知 IP 路由。",
       "ipv6_db": "IPv6 归属地数据库",
-      "ipv6_db-tips": "服务器上 IPv6 ip2region XDB 数据库的绝对路径。数据库缺失或无效时回退到 OneDrive。",
+      "ipv6_db-tips": "数据库缺失或无效时使用未知 IP 路由。",
       "require_common_hash": "强制共同哈希校验",
       "require_common_hash-tips": "开启后，镜像下载必须至少有一个相同的共同哈希；关闭时要求文件大小及所有可比较的共同哈希一致。",
       "log_routes": "记录分流日志",
@@ -133,7 +205,11 @@
         "invalid absolute storage path": "ISP Alias：存储路径必须为有效的绝对路径",
         "dot path component is not allowed": "ISP Alias：路径不允许包含 . 或 .. 组件",
         "source overlaps ISP Alias mount": "ISP Alias：来源路径不能与 ISP Alias 挂载路径重叠",
-        "invalid object name": "ISP Alias：文件或目录名称无效"
+        "invalid object name": "ISP Alias：文件或目录名称无效",
+        "invalid download fallback policy": "无效的下载回退策略",
+        "invalid download routing source": "无效的下载路由来源",
+        "invalid or duplicate download routing rule": "无效或重复的下载路由规则",
+        "invalid download routing rule": "无效的下载路由规则"
       },
       "upload_concurrency": "上传并发数",
       "upload_concurrency-tips": "每个文件同时上传的目标数（1–4）。ISP Alias 默认 4，普通 Alias 默认 1。",
@@ -142,7 +218,75 @@
       "client_direct_upload": "直连上传",
       "client_direct_upload-tips": "开启后，使用选择的原生上传方式直接上传到远端 OpenList。",
       "client_upload_url": "公开直传地址",
-      "client_upload_url-tips": "浏览器可访问的 HTTPS 基础地址；留空时使用已配置的 HTTPS OpenList 地址。"
+      "client_upload_url-tips": "浏览器可访问的 HTTPS 基础地址；留空时使用已配置的 HTTPS OpenList 地址。",
+      "mobile_route": "移动 IP 下载路由",
+      "mobile_route-tips": "选择优先下载来源。随机池按客户端和文件稳定随机排序，依次尝试已配置来源，最终回退主存储。",
+      "mobile_routes": {
+        "onedrive": "主存储（OneDrive）",
+        "cmcc": "移动网盘",
+        "ctcc": "电信网盘",
+        "cucc": "联通网盘",
+        "random_isp": "随机运营商网盘",
+        "random_all": "随机全部网盘"
+      },
+      "telecom_route": "电信 IP 下载路由",
+      "telecom_route-tips": "选择优先下载来源。随机池按客户端和文件稳定随机排序，依次尝试已配置来源，最终回退主存储。",
+      "telecom_routes": {
+        "onedrive": "主存储（OneDrive）",
+        "cmcc": "移动网盘",
+        "ctcc": "电信网盘",
+        "cucc": "联通网盘",
+        "random_isp": "随机运营商网盘",
+        "random_all": "随机全部网盘"
+      },
+      "unicom_route": "联通 IP 下载路由",
+      "unicom_route-tips": "选择优先下载来源。随机池按客户端和文件稳定随机排序，依次尝试已配置来源，最终回退主存储。",
+      "unicom_routes": {
+        "onedrive": "主存储（OneDrive）",
+        "cmcc": "移动网盘",
+        "ctcc": "电信网盘",
+        "cucc": "联通网盘",
+        "random_isp": "随机运营商网盘",
+        "random_all": "随机全部网盘"
+      },
+      "china_other_route": "国内其他 IP 下载路由",
+      "china_other_route-tips": "选择优先下载来源。随机池按客户端和文件稳定随机排序，依次尝试已配置来源，最终回退主存储。",
+      "china_other_routes": {
+        "onedrive": "主存储（OneDrive）",
+        "cmcc": "移动网盘",
+        "ctcc": "电信网盘",
+        "cucc": "联通网盘",
+        "random_isp": "随机运营商网盘",
+        "random_all": "随机全部网盘"
+      },
+      "overseas_route": "非中国大陆 IP 下载路由",
+      "overseas_route-tips": "选择优先下载来源。随机池按客户端和文件稳定随机排序，依次尝试已配置来源，最终回退主存储。",
+      "overseas_routes": {
+        "onedrive": "主存储（OneDrive）",
+        "cmcc": "移动网盘",
+        "ctcc": "电信网盘",
+        "cucc": "联通网盘",
+        "random_isp": "随机运营商网盘",
+        "random_all": "随机全部网盘"
+      },
+      "unknown_route": "未知 IP 下载路由",
+      "unknown_route-tips": "选择优先下载来源。随机池按客户端和文件稳定随机排序，依次尝试已配置来源，最终回退主存储。",
+      "unknown_routes": {
+        "onedrive": "主存储（OneDrive）",
+        "cmcc": "移动网盘",
+        "ctcc": "电信网盘",
+        "cucc": "联通网盘",
+        "random_isp": "随机运营商网盘",
+        "random_all": "随机全部网盘"
+      },
+      "download_fallback_policy": "下载失败回退策略",
+      "download_fallback_policy-tips": "配置的候选来源均不可用时执行。",
+      "download_fallback_policys": {
+        "primary": "仅回退主存储",
+        "other_isp_then_primary": "尝试其他运营商网盘，再回退主存储"
+      },
+      "download_route_rules": "高级下载路由规则",
+      "download_route_rules-tips": "可选，每行 类别=来源,来源，按顺序尝试。类别：cmcc、ctcc、cucc、cn_other、overseas、unknown。来源：onedrive、cmcc、ctcc、cucc、random_isp、random_all。例如 cn_other=ctcc,cmcc,cucc。"
     }
   },
   "zh-tw": {
@@ -151,15 +295,15 @@
       "onedrive_path": "OneDrive 主儲存路徑",
       "onedrive_path-tips": "主目錄及預設下載來源。填寫已存在的 OpenList 虛擬路徑，例如 /onedrive1/alias。",
       "mobile_path": "中國移動儲存路徑",
-      "mobile_path-tips": "中國大陸移動使用者的鏡像儲存路徑。留空時使用 OneDrive。",
+      "mobile_path-tips": "留空時略過此來源，依設定策略回退。",
       "telecom_path": "中國電信儲存路徑",
-      "telecom_path-tips": "中國大陸電信使用者的鏡像儲存路徑。留空時使用 OneDrive。",
+      "telecom_path-tips": "留空時略過此來源，依設定策略回退。",
       "unicom_path": "中國聯通儲存路徑",
-      "unicom_path-tips": "中國大陸聯通使用者的鏡像儲存路徑。留空時使用 OneDrive。",
+      "unicom_path-tips": "留空時略過此來源，依設定策略回退。",
       "ipv4_db": "IPv4 歸屬地資料庫",
-      "ipv4_db-tips": "伺服器上 IPv4 ip2region XDB 資料庫的絕對路徑。資料庫缺失或無效時回退至 OneDrive。",
+      "ipv4_db-tips": "資料庫缺失或無效時使用未知 IP 路由。",
       "ipv6_db": "IPv6 歸屬地資料庫",
-      "ipv6_db-tips": "伺服器上 IPv6 ip2region XDB 資料庫的絕對路徑。資料庫缺失或無效時回退至 OneDrive。",
+      "ipv6_db-tips": "資料庫缺失或無效時使用未知 IP 路由。",
       "require_common_hash": "強制共同雜湊校驗",
       "require_common_hash-tips": "啟用後，鏡像下載必須至少有一個相同的共同雜湊；關閉時要求檔案大小及所有可比較的共同雜湊一致。",
       "log_routes": "記錄分流日誌",
@@ -206,7 +350,11 @@
         "invalid absolute storage path": "ISP Alias：儲存路徑必須為有效的絕對路徑",
         "dot path component is not allowed": "ISP Alias：路徑不允許包含 . 或 .. 元件",
         "source overlaps ISP Alias mount": "ISP Alias：來源路徑不能與 ISP Alias 掛載路徑重疊",
-        "invalid object name": "ISP Alias：檔案或目錄名稱無效"
+        "invalid object name": "ISP Alias：檔案或目錄名稱無效",
+        "invalid download fallback policy": "無效的下載回退策略",
+        "invalid download routing source": "無效的下載路由來源",
+        "invalid or duplicate download routing rule": "無效或重複的下載路由規則",
+        "invalid download routing rule": "無效的下載路由規則"
       },
       "upload_concurrency": "上傳並行數",
       "upload_concurrency-tips": "每個檔案同時上傳的目標數（1–4）。ISP Alias 預設 4，普通 Alias 預設 1。",
@@ -215,7 +363,75 @@
       "client_direct_upload": "直連上傳",
       "client_direct_upload-tips": "開啟後，使用選擇的原生上傳方式直接上傳到遠端 OpenList。",
       "client_upload_url": "公開直傳位址",
-      "client_upload_url-tips": "瀏覽器可存取的 HTTPS 基礎位址；留空時使用已設定的 HTTPS OpenList 位址。"
+      "client_upload_url-tips": "瀏覽器可存取的 HTTPS 基礎位址；留空時使用已設定的 HTTPS OpenList 位址。",
+      "mobile_route": "移動 IP 下載路由",
+      "mobile_route-tips": "選擇優先下載來源。隨機池依用戶端及檔案穩定隨機排序，依序嘗試已設定來源，最後回退主儲存。",
+      "mobile_routes": {
+        "onedrive": "主儲存（OneDrive）",
+        "cmcc": "移動網盤",
+        "ctcc": "電信網盤",
+        "cucc": "聯通網盤",
+        "random_isp": "隨機電信業者網盤",
+        "random_all": "隨機全部網盤"
+      },
+      "telecom_route": "電信 IP 下載路由",
+      "telecom_route-tips": "選擇優先下載來源。隨機池依用戶端及檔案穩定隨機排序，依序嘗試已設定來源，最後回退主儲存。",
+      "telecom_routes": {
+        "onedrive": "主儲存（OneDrive）",
+        "cmcc": "移動網盤",
+        "ctcc": "電信網盤",
+        "cucc": "聯通網盤",
+        "random_isp": "隨機電信業者網盤",
+        "random_all": "隨機全部網盤"
+      },
+      "unicom_route": "聯通 IP 下載路由",
+      "unicom_route-tips": "選擇優先下載來源。隨機池依用戶端及檔案穩定隨機排序，依序嘗試已設定來源，最後回退主儲存。",
+      "unicom_routes": {
+        "onedrive": "主儲存（OneDrive）",
+        "cmcc": "移動網盤",
+        "ctcc": "電信網盤",
+        "cucc": "聯通網盤",
+        "random_isp": "隨機電信業者網盤",
+        "random_all": "隨機全部網盤"
+      },
+      "china_other_route": "中國大陸其他 IP 下載路由",
+      "china_other_route-tips": "選擇優先下載來源。隨機池依用戶端及檔案穩定隨機排序，依序嘗試已設定來源，最後回退主儲存。",
+      "china_other_routes": {
+        "onedrive": "主儲存（OneDrive）",
+        "cmcc": "移動網盤",
+        "ctcc": "電信網盤",
+        "cucc": "聯通網盤",
+        "random_isp": "隨機電信業者網盤",
+        "random_all": "隨機全部網盤"
+      },
+      "overseas_route": "非中國大陸 IP 下載路由",
+      "overseas_route-tips": "選擇優先下載來源。隨機池依用戶端及檔案穩定隨機排序，依序嘗試已設定來源，最後回退主儲存。",
+      "overseas_routes": {
+        "onedrive": "主儲存（OneDrive）",
+        "cmcc": "移動網盤",
+        "ctcc": "電信網盤",
+        "cucc": "聯通網盤",
+        "random_isp": "隨機電信業者網盤",
+        "random_all": "隨機全部網盤"
+      },
+      "unknown_route": "未知 IP 下載路由",
+      "unknown_route-tips": "選擇優先下載來源。隨機池依用戶端及檔案穩定隨機排序，依序嘗試已設定來源，最後回退主儲存。",
+      "unknown_routes": {
+        "onedrive": "主儲存（OneDrive）",
+        "cmcc": "移動網盤",
+        "ctcc": "電信網盤",
+        "cucc": "聯通網盤",
+        "random_isp": "隨機電信業者網盤",
+        "random_all": "隨機全部網盤"
+      },
+      "download_fallback_policy": "下載失敗回退策略",
+      "download_fallback_policy-tips": "已設定的候選來源均無法使用時執行。",
+      "download_fallback_policys": {
+        "primary": "僅回退主儲存",
+        "other_isp_then_primary": "嘗試其他電信業者網盤，再回退主儲存"
+      },
+      "download_route_rules": "進階下載路由規則",
+      "download_route_rules-tips": "選填，每行 類別=來源,來源，依序嘗試。類別：cmcc、ctcc、cucc、cn_other、overseas、unknown。來源：onedrive、cmcc、ctcc、cucc、random_isp、random_all。例如 cn_other=ctcc,cmcc,cucc。"
     }
   }
 }

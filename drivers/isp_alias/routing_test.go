@@ -14,12 +14,12 @@ func TestClassifyRegion(t *testing.T) {
 		{"中国|0|广东省|深圳市|移动", cmcc}, {"中国|广东省|深圳市|电信|CN", ctcc},
 		{"中国|北京市|北京市|联通|CN", cucc}, {"中国|上海|上海|中国移动|CN", cmcc},
 		{"中国|0|河北省|石家庄市|中国联通", cucc}, {"China|Guangdong|Shenzhen|China Telecom|CN", ctcc},
-		{"中国|广东省|深圳市|中移铁通|CN", cmcc}, {"中国|广东省|深圳市|家庭宽带|CN", oneDrive},
-		{"中国|广东省|深圳市|广电|CN", oneDrive}, {"中国|广东省|深圳市|0|CN", oneDrive},
-		{"中国|香港特别行政区|香港|中国移动|HK", oneDrive}, {"中国|香港|香港|移动", oneDrive},
-		{"日本|东京|东京|China Mobile|JP", oneDrive}, {"United States|CA|LA|China Telecom|US", oneDrive},
-		{"中国|广东省|深圳市|联通|US", oneDrive}, {"中国|电信|深圳市|0|CN", oneDrive},
-		{"中国|广东省|深圳市|非中国移动|CN", oneDrive}, {"", oneDrive}, {"中国", oneDrive},
+		{"中国|广东省|深圳市|中移铁通|CN", cmcc}, {"中国|广东省|深圳市|家庭宽带|CN", cnOther},
+		{"中国|广东省|深圳市|广电|CN", cnOther}, {"中国|广东省|深圳市|0|CN", cnOther},
+		{"中国|香港特别行政区|香港|中国移动|HK", overseas}, {"中国|香港|香港|移动", overseas},
+		{"日本|东京|东京|China Mobile|JP", overseas}, {"United States|CA|LA|China Telecom|US", overseas},
+		{"中国|广东省|深圳市|联通|US", unknown}, {"中国|电信|深圳市|0|CN", cnOther},
+		{"中国|广东省|深圳市|非中国移动|CN", cnOther}, {"", unknown}, {"中国", unknown},
 	} {
 		t.Run(tt.in, func(t *testing.T) {
 			if got := classifyRegion(tt.in); got != tt.want {
@@ -35,10 +35,10 @@ func TestClassifyIP(t *testing.T) {
 		wantLookup bool
 	}{
 		{"1.2.3.4", cmcc, true}, {"240e::1234", ctcc, true}, {"::ffff:1.2.3.4", cmcc, true},
-		{"127.0.0.1", oneDrive, false}, {"10.0.0.1", oneDrive, false}, {"100.64.0.1", oneDrive, false},
-		{"192.0.2.1", oneDrive, false}, {"::1", oneDrive, false}, {"fe80::1", oneDrive, false},
-		{"fd00::1", oneDrive, false}, {"2001:db8::1", oneDrive, false}, {"", oneDrive, false},
-		{"1.2.3.4, 8.8.8.8", oneDrive, false}, {"1.2.3.4:123", oneDrive, false}, {"bad", oneDrive, false},
+		{"127.0.0.1", unknown, false}, {"10.0.0.1", unknown, false}, {"100.64.0.1", unknown, false},
+		{"192.0.2.1", unknown, false}, {"::1", unknown, false}, {"fe80::1", unknown, false},
+		{"fd00::1", unknown, false}, {"2001:db8::1", unknown, false}, {"", unknown, false},
+		{"1.2.3.4, 8.8.8.8", unknown, false}, {"1.2.3.4:123", unknown, false}, {"bad", unknown, false},
 	} {
 		t.Run(tt.ip, func(t *testing.T) {
 			called := false
@@ -54,10 +54,10 @@ func TestClassifyIP(t *testing.T) {
 			}
 		})
 	}
-	if got := classifyIP("1.2.3.4", func(ip netip.Addr) (string, error) { return "中国|0|0|移动|CN", fmt.Errorf("lookup failed") }); got != oneDrive {
+	if got := classifyIP("1.2.3.4", func(ip netip.Addr) (string, error) { return "中国|0|0|移动|CN", fmt.Errorf("lookup failed") }); got != unknown {
 		t.Fatal(got)
 	}
-	if got := classifyIP("1.2.3.4", nil); got != oneDrive {
+	if got := classifyIP("1.2.3.4", nil); got != unknown {
 		t.Fatal(got)
 	}
 }
