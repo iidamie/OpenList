@@ -33,6 +33,13 @@ for locale in sorted(lang_root.iterdir()):
     data["ISP Alias"] = patch["items"]
     data["Alias"]["upload_concurrency"] = patch["items"]["upload_concurrency"]
     data["Alias"]["upload_concurrency-tips"] = patch["items"]["upload_concurrency-tips"]
+    for driver_name in ("Alias", "OpenList"):
+        if driver_name not in data:
+            data[driver_name] = {}
+        for field in ("client_direct_upload", "client_direct_upload-tips"):
+            data[driver_name][field] = patch["items"][field]
+    for field in ("client_upload_url", "client_upload_url-tips"):
+        data["OpenList"][field] = patch["items"][field]
     data["drivers"]["ISP Alias"] = patch["label"]
     source.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     seen.add(group)
@@ -63,3 +70,26 @@ for key, group in overlays.items():
     if set(group["items"]) != expected:
         raise SystemExit(f"Inconsistent translation keys in {key}")
 print("ISP Alias locale validation passed")
+
+# Add the same browser uploader for native OpenList, Alias and ISP Alias.
+upload_dir = root / "src" / "pages" / "home" / "uploads"
+(upload_dir / "client-direct.ts").write_text(Path(__file__).with_name("client-direct.ts").read_text(encoding="utf-8"), encoding="utf-8")
+uploaders = upload_dir / "uploads.ts"
+source = uploaders.read_text(encoding="utf-8")
+anchor = 'const AllUploads: Uploader[] = ['
+if source.count(anchor) != 1:
+    raise SystemExit("Unexpected upload method registry")
+source = 'import { OpenListDirectUpload } from "./client-direct"\n' + source.replace(anchor, anchor + """
+  {
+    name: "OpenList Direct",
+    upload: OpenListDirectUpload,
+    available: () => objStore.direct_upload_tools?.includes("OpenListDirect") || false,
+  },""")
+uploaders.write_text(source, encoding="utf-8")
+upload_ui = upload_dir / "Upload.tsx"
+source = upload_ui.read_text(encoding="utf-8")
+anchor = 'sidecars().length > 0 || effectiveUploader()?.name === "Multipart"'
+if source.count(anchor) != 1:
+    raise SystemExit("Unexpected upload task mode")
+source = source.replace(anchor, anchor + ' || effectiveUploader()?.name === "OpenList Direct"')
+upload_ui.write_text(source, encoding="utf-8")

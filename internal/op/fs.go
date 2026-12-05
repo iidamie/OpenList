@@ -783,14 +783,13 @@ func PutURL(ctx context.Context, storage driver.Driver, dstDirPath, dstName, url
 }
 
 func GetDirectUploadTools(storage driver.Driver) []string {
-	du, ok := storage.(driver.DirectUploader)
-	if !ok {
-		return nil
-	}
-	if storage.Config().CheckStatus && storage.GetStorage().Status != WORK {
-		return nil
-	}
-	return du.GetDirectUploadTools()
+ if storage.Config().CheckStatus && storage.GetStorage().Status != WORK { return nil }
+ var tools []string
+ if du, ok := storage.(driver.DirectUploader); ok { tools = append(tools, du.GetDirectUploadTools()...) }
+ if du, ok := storage.(driver.ClientUploadCapability); ok && du.ClientUploadEnabled() {
+  tools = append(tools, "OpenListDirect")
+ }
+ return tools
 }
 
 func GetDirectUploadInfo(ctx context.Context, tool string, storage driver.Driver, dstDirPath, dstName string, fileSize int64, overwrite bool) (any, error) {

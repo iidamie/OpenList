@@ -45,7 +45,7 @@ jobs:
           node scripts/i18n.mjs
           pnpm build
           test -f dist/index.html
-          printf '%s' v4.2.10-isp.6 > dist/VERSION
+          printf '%s' v4.2.10-isp.7 > dist/VERSION
           tar -czf "$RUNNER_TEMP/localized-frontend.tar.gz" -C dist .
       - uses: actions/upload-artifact@v4
         with:
@@ -89,12 +89,13 @@ jobs:
           mkdir -p public/dist
           tar -xzf "$RUNNER_TEMP/localized-frontend/localized-frontend.tar.gz" -C public/dist
           test -f public/dist/index.html
-          echo "WEB_VERSION=v4.2.10-isp.6" >> "$GITHUB_ENV"
+          echo "WEB_VERSION=v4.2.10-isp.7" >> "$GITHUB_ENV"
       - name: Format and test driver
         run: |
-          gofmt -w drivers/isp_alias/*.go drivers/alias/*.go internal/fs/fanout_upload*.go internal/op/cache.go drivers/openlist/driver.go
+          gofmt -w drivers/isp_alias/*.go drivers/alias/*.go internal/fs/fanout_upload*.go internal/op/cache.go internal/op/fs.go internal/driver/client_upload.go drivers/openlist/driver.go drivers/openlist/client_upload*.go server/handles/client_upload*.go server/router.go
           go test ./drivers/isp_alias ./drivers/alias
           go test ./internal/fs -run '^TestFanout'
+          go test ./drivers/openlist ./server/handles -run '^TestClientUpload'
       - name: Compile and package
         shell: bash
         env:
@@ -105,7 +106,7 @@ jobs:
           mkdir -p dist
           bin="openlist-linux-$TARGET_ARCH"
           export GOOS=linux GOARCH="$TARGET_ARCH"
-          go build -trimpath -tags=jsoniter -ldflags="-w -s -X github.com/OpenListTeam/OpenList/v4/internal/conf.Version=v4.2.10-isp.6 -X github.com/OpenListTeam/OpenList/v4/internal/conf.WebVersion=$WEB_VERSION -X github.com/OpenListTeam/OpenList/v4/internal/conf.GitCommit=${GITHUB_SHA:0:12}" -o "dist/$bin" .
+          go build -trimpath -tags=jsoniter -ldflags="-w -s -X github.com/OpenListTeam/OpenList/v4/internal/conf.Version=v4.2.10-isp.7 -X github.com/OpenListTeam/OpenList/v4/internal/conf.WebVersion=$WEB_VERSION -X github.com/OpenListTeam/OpenList/v4/internal/conf.GitCommit=${GITHUB_SHA:0:12}" -o "dist/$bin" .
           file "dist/$bin"
           (cd dist && sha256sum "$bin" > "$bin.sha256")
       - uses: actions/upload-artifact@v4

@@ -133,6 +133,8 @@ func Init(e *gin.Engine) {
 	// OpenSubsonic API（自带鉴权与开关判断）
 	g.Any("/@rest/*path", handles.SubsonicAPI)
 
+	// The body endpoint authenticates only a single-use file capability. It must not accept normal login credentials.
+	api.PUT("/fs/client_upload", middlewares.UploadRateLimiter(stream.ClientUploadLimit), handles.ClientUploadBody)
 	_fs(auth.Group("/fs"))
 	// 媒体库公开 API：与文件浏览一致，允许访客访问（访客仍受自身 base_path/权限限制）
 	mediaPublic := auth.Group("/fs/media", handles.RequireMediaEnabled)
@@ -310,6 +312,9 @@ func _fs(g *gin.RouterGroup) {
 	uploadLimiter := middlewares.UploadRateLimiter(stream.ClientUploadLimit)
 	g.PUT("/put", middlewares.FsUp, uploadLimiter, handles.FsStream)
 	g.PUT("/form", middlewares.FsUp, uploadLimiter, handles.FsForm)
+	g.POST("/client_upload_plan", middlewares.AuthNotGuest, middlewares.FsUp, handles.ClientUploadPlan)
+	g.POST("/client_upload_ticket", middlewares.AuthNotGuest, middlewares.FsUp, handles.ClientUploadTicket)
+	g.POST("/client_upload_finish", middlewares.AuthNotGuest, handles.ClientUploadFinish)
 	multipartPkg.DefaultManager.StartGC() // reclaim ring files orphaned by a previous run
 	multipart := g.Group("/multipart")
 	multipart.POST("/init", middlewares.FsUp, handles.MultipartInit)

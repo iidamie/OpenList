@@ -65,7 +65,11 @@
       "upload_concurrency": "Upload concurrency",
       "upload_concurrency-tips": "Maximum concurrent destinations per file (1–4). ISP Alias defaults to 4, Alias to 1.",
       "remote_upload_path": "Remote upload path",
-      "remote_upload_path-tips": "Local OpenList mount of the remote Alias for all configured mirrors. Same upstream URL required. Empty means individual uploads."
+      "remote_upload_path-tips": "Local OpenList mount of the remote Alias for all configured mirrors. Same upstream URL required. Empty means individual uploads.",
+      "client_direct_upload": "Client direct upload",
+      "client_direct_upload-tips": "Enable authenticated browser direct uploads.",
+      "client_upload_url": "Public browser upload URL",
+      "client_upload_url-tips": "Public HTTPS base URL. Empty uses the configured OpenList URL if HTTPS."
     }
   },
   "zh-cn": {
@@ -134,7 +138,11 @@
       "upload_concurrency": "上传并发数",
       "upload_concurrency-tips": "每个文件同时上传的目标数（1–4）。ISP Alias 默认 4，普通 Alias 默认 1。",
       "remote_upload_path": "远端统一上传路径",
-      "remote_upload_path-tips": "远端 Alias 的本地 OpenList 挂载路径，远端须向所有配置的运营商镜像上传，上游地址须相同。留空则分别上传。"
+      "remote_upload_path-tips": "远端 Alias 的本地 OpenList 挂载路径，远端须向所有配置的运营商镜像上传，上游地址须相同。留空则分别上传。",
+      "client_direct_upload": "客户端直传",
+      "client_direct_upload-tips": "启用认证后的浏览器直传上传。",
+      "client_upload_url": "公开直传地址",
+      "client_upload_url-tips": "浏览器可访问的 HTTPS 基础地址；留空时使用已配置的 HTTPS OpenList 地址。"
     }
   },
   "zh-tw": {
@@ -203,7 +211,11 @@
       "upload_concurrency": "上傳並行數",
       "upload_concurrency-tips": "每個檔案同時上傳的目標數（1–4）。ISP Alias 預設 4，普通 Alias 預設 1。",
       "remote_upload_path": "遠端統一上傳路徑",
-      "remote_upload_path-tips": "遠端 Alias 的本機 OpenList 掛載路徑，遠端須向所有設定的電信業者鏡像上傳，上游網址須相同。留空則分別上傳。"
+      "remote_upload_path-tips": "遠端 Alias 的本機 OpenList 掛載路徑，遠端須向所有設定的電信業者鏡像上傳，上游網址須相同。留空則分別上傳。",
+      "client_direct_upload": "用戶端直傳",
+      "client_direct_upload-tips": "啟用驗證後的瀏覽器直傳上傳。",
+      "client_upload_url": "公開直傳位址",
+      "client_upload_url-tips": "瀏覽器可存取的 HTTPS 基礎位址；留空時使用已設定的 HTTPS OpenList 位址。"
     }
   }
 }
