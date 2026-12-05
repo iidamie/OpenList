@@ -57,8 +57,8 @@ func (d *OpenList) RequestClientUploadTicket(ctx context.Context, actualDir, nam
  if err := json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&resp); err != nil {
   return target, fmt.Errorf("remote OpenList did not return a compatible upload ticket")
  }
- if resp.Code != 200 || len(resp.Data.Token) != 43 {
+ if resp.Code != 200 || len(resp.Data.Token) != 43 || resp.Data.Protocol != driver.ClientUploadProtocol {
   return target, fmt.Errorf("remote OpenList rejected upload ticket (code %d); check version, credentials and write permissions", resp.Code)
  }
- return driver.ClientUploadTarget{URL:endpoint, Token:resp.Data.Token}, nil
+ return driver.ClientUploadTarget{URL:endpoint, Token:resp.Data.Token, Protocol:driver.ClientUploadProtocol}, nil
 }

@@ -60,7 +60,7 @@ func FsStream(c *gin.Context) {
 	asTask := c.GetHeader("As-Task") == "true"
 	overwrite := c.GetHeader("Overwrite") != "false"
 	user := c.Request.Context().Value(conf.UserKey).(*model.User)
-	path, err = user.JoinPath(path)
+	path, err = clientResolvedPath(c, user, path)
 	if err != nil {
 		common.ErrorResp(c, err, 403)
 		return
@@ -180,7 +180,7 @@ func FsForm(c *gin.Context) {
 	asTask := c.GetHeader("As-Task") == "true"
 	overwrite := c.GetHeader("Overwrite") != "false"
 	user := c.Request.Context().Value(conf.UserKey).(*model.User)
-	path, err = user.JoinPath(path)
+	path, err = clientResolvedPath(c, user, path)
 	if err != nil {
 		common.ErrorResp(c, err, 403)
 		return
@@ -205,6 +205,7 @@ func FsForm(c *gin.Context) {
 		common.ErrorResp(c, err, 500)
 		return
 	}
+	if !clientFormSizeOK(c,file.Size){common.ErrorStrResp(c,"form file size mismatch",400);return}
 	f, err := file.Open()
 	if err != nil {
 		common.ErrorResp(c, err, 500)

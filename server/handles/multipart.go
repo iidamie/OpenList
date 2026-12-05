@@ -57,7 +57,7 @@ func MultipartInit(c *gin.Context) {
 		return
 	}
 	user := c.Request.Context().Value(conf.UserKey).(*model.User)
-	path, err = user.JoinPath(path)
+	path, err = clientResolvedPath(c,user,path)
 	if err != nil {
 		common.ErrorResp(c, err, 403)
 		return
@@ -128,7 +128,8 @@ func MultipartInit(c *gin.Context) {
 		common.ErrorResp(c, err, 500)
 		return
 	}
-	common.SuccessResp(c, MultipartInitResp{SessionSnapshot: snap, Resumed: resumed})
+	if g:=grantFromContext(c);g!=nil{g.SessionID=snap.ID;g.Used=true}
+ common.SuccessResp(c, MultipartInitResp{SessionSnapshot: snap, Resumed: resumed})
 }
 
 // MultipartChunk ingests one chunk. Chunks are idempotent and may be sent

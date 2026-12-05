@@ -30,10 +30,10 @@ for locale in sorted(lang_root.iterdir()):
     patch = overlays[group]
     if "Alias" not in data or not isinstance(data.get("drivers"), dict):
         raise SystemExit(f"Unexpected upstream dictionary schema: {source}")
-    data["ISP Alias"] = patch["items"]
+    data["ISP Alias"] = {k: v for k, v in patch["items"].items() if not k.startswith(("client_direct_upload", "client_upload_url"))}
     data["Alias"]["upload_concurrency"] = patch["items"]["upload_concurrency"]
     data["Alias"]["upload_concurrency-tips"] = patch["items"]["upload_concurrency-tips"]
-    for driver_name in ("Alias", "OpenList"):
+    for driver_name in ("OpenList",):
         if driver_name not in data:
             data[driver_name] = {}
         for field in ("client_direct_upload", "client_direct_upload-tips"):
@@ -71,25 +71,41 @@ for key, group in overlays.items():
         raise SystemExit(f"Inconsistent translation keys in {key}")
 print("ISP Alias locale validation passed")
 
-# Add the same browser uploader for native OpenList, Alias and ISP Alias.
+# Keep the original upload method list. Inject only the request transport.
 upload_dir = root / "src" / "pages" / "home" / "uploads"
 (upload_dir / "client-direct.ts").write_text(Path(__file__).with_name("client-direct.ts").read_text(encoding="utf-8"), encoding="utf-8")
+
+def replace_once(source, anchor, replacement):
+    if source.count(anchor) != 1:
+        raise SystemExit(f"Unexpected frontend upload source: {anchor}")
+    return source.replace(anchor, replacement)
+
+types = upload_dir / "types.ts"
+source = 'import type { r } from "~/utils"\n' + types.read_text(encoding="utf-8")
+source = replace_once(source, "export type Upload = (", 'export type UploadRequest = Pick<typeof r, "get" | "post" | "put">\nexport type Upload = (')
+source = replace_once(source, "  seedOptions?: UploadSeedOptions,\n)", "  seedOptions?: UploadSeedOptions,\n  request?: UploadRequest,\n)")
+types.write_text(source, encoding="utf-8")
+
+for name in ("stream", "form", "multipart"):
+    file = upload_dir / (name + ".ts")
+    source = file.read_text(encoding="utf-8")
+    source = replace_once(source, "  seedOptions,\n):", "  seedOptions,\n  request = r,\n):")
+    for verb in ("post", "put", "get"):
+        source = source.replace("r." + verb + "(", "request." + verb + "(")
+    if name == "multipart":
+        anchor = "      seedOptions,\n    )"
+        if source.count(anchor) != 2:
+            raise SystemExit("Unexpected Multipart fallback paths")
+        source = source.replace(anchor, "      seedOptions,\n      request,\n    )")
+        # An unknown direct session is not proof of completion (e.g. expired ticket or restart).
+        source = source.replace('st?.code === 404 // completed sessions are reaped after success', '(request === r && st?.code === 404) // original transport only')
+        source = source.replace('if (st.code === 404) {', 'if (st.code === 404 && request === r) {')
+        # A scoped multipart ticket cannot authorize a fallback stream request.
+        source = source.replace('if (!session) {', 'if (!session && request !== r) throw new Error("Destination does not support Multipart")\n  if (!session) {')
+    file.write_text(source, encoding="utf-8")
+
 uploaders = upload_dir / "uploads.ts"
-source = uploaders.read_text(encoding="utf-8")
-anchor = 'const AllUploads: Uploader[] = ['
-if source.count(anchor) != 1:
-    raise SystemExit("Unexpected upload method registry")
-source = 'import { OpenListDirectUpload } from "./client-direct"\n' + source.replace(anchor, anchor + """
-  {
-    name: "OpenList Direct",
-    upload: OpenListDirectUpload,
-    available: () => objStore.direct_upload_tools?.includes("OpenListDirect") || false,
-  },""")
+source = 'import { routeNativeUpload } from "./client-direct"\n' + uploaders.read_text(encoding="utf-8")
+for method, original in (("multipart", "MultipartUpload"), ("stream", "StreamUpload"), ("form", "FormUpload")):
+    source = replace_once(source, "upload: " + original + ",", 'upload: routeNativeUpload("' + method + '", ' + original + '),')
 uploaders.write_text(source, encoding="utf-8")
-upload_ui = upload_dir / "Upload.tsx"
-source = upload_ui.read_text(encoding="utf-8")
-anchor = 'sidecars().length > 0 || effectiveUploader()?.name === "Multipart"'
-if source.count(anchor) != 1:
-    raise SystemExit("Unexpected upload task mode")
-source = source.replace(anchor, anchor + ' || effectiveUploader()?.name === "OpenList Direct"')
-upload_ui.write_text(source, encoding="utf-8")

@@ -134,7 +134,15 @@ func Init(e *gin.Engine) {
 	g.Any("/@rest/*path", handles.SubsonicAPI)
 
 	// The body endpoint authenticates only a single-use file capability. It must not accept normal login credentials.
-	api.PUT("/fs/client_upload", middlewares.UploadRateLimiter(stream.ClientUploadLimit), handles.ClientUploadBody)
+	direct := api.Group("/fs/client_upload")
+ directLimiter := middlewares.UploadRateLimiter(stream.ClientUploadLimit)
+ direct.PUT("/put", directLimiter, handles.ClientUploadStream)
+ direct.PUT("/form", directLimiter, handles.ClientUploadForm)
+ direct.POST("/multipart/init", handles.ClientUploadMultipartInit)
+ direct.PUT("/multipart/chunk", directLimiter, handles.ClientUploadMultipartChunk)
+ direct.POST("/multipart/complete", handles.ClientUploadMultipartComplete)
+ direct.GET("/multipart/status", handles.ClientUploadMultipartStatus)
+ direct.POST("/multipart/abort", handles.ClientUploadMultipartAbort)
 	_fs(auth.Group("/fs"))
 	// 媒体库公开 API：与文件浏览一致，允许访客访问（访客仍受自身 base_path/权限限制）
 	mediaPublic := auth.Group("/fs/media", handles.RequireMediaEnabled)

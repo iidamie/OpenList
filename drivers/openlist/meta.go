@@ -6,7 +6,7 @@ import (
 )
 
 type Addition struct {
- ClientDirectUpload bool `json:"client_direct_upload" type:"bool" default:"false" help:"Enable authenticated browser direct upload. Requires a compatible destination OpenList and HTTPS for remote targets."`
+ ClientDirectUpload bool `json:"client_direct_upload" type:"bool" default:"false" help:"Route the selected native Stream, Form or Multipart browser upload directly to the upstream OpenList."`
  ClientUploadURL string `json:"client_upload_url" help:"Public HTTPS base URL for browser uploads. Empty uses the configured OpenList URL if HTTPS."`
 	driver.RootPath
 	Address                  string `json:"url" required:"true"`

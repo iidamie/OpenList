@@ -6,7 +6,6 @@ import (
 )
 
 type Addition struct {
- ClientDirectUpload bool `json:"client_direct_upload" type:"bool" default:"false" help:"Enable authenticated browser direct upload. Requires a compatible destination OpenList and HTTPS for remote targets."`
 	OneDrivePath string `json:"onedrive_path" required:"true" default:"/OneDrive" help:"Primary directory and fallback download source. Use an existing OpenList virtual path, e.g. /onedrive1/alias."`
  MobilePath string `json:"mobile_path" required:"false" help:"Mirror for mainland China Mobile clients. Leave empty to use OneDrive."`
  TelecomPath string `json:"telecom_path" required:"false" help:"Mirror for mainland China Telecom clients. Leave empty to use OneDrive."`

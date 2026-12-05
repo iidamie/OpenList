@@ -6,9 +6,13 @@ import (
 )
 
 // ClientUploadSpec is fixed when a single-file capability is minted.
-// The receiving server verifies the complete body before writing to storage.
+// Native upload method and optional hashes are fixed by the ticket.
 type ClientUploadSpec struct {
+ Method string `json:"method"`
  Size int64 `json:"size"`
+ MD5 string `json:"md5,omitempty"`
+ SHA1 string `json:"sha1,omitempty"`
+ AsTask bool `json:"as_task"`
  SHA256 string `json:"sha256"`
  Modified int64 `json:"modified"`
  Overwrite bool `json:"overwrite"`
@@ -18,6 +22,7 @@ type ClientUploadTarget struct {
  URL string `json:"url,omitempty"`
  Token string `json:"token"`
  Label string `json:"label,omitempty"`
+ Protocol string `json:"protocol,omitempty"`
 }
 
 // ClientUploadCapability advertises an explicitly enabled browser upload mode.
@@ -38,4 +43,10 @@ type ClientUploadPlanner interface {
 type ClientUploadRemote interface {
  ClientUploadCapability
  RequestClientUploadTicket(ctx context.Context, actualDir, name string, spec ClientUploadSpec) (ClientUploadTarget, error)
+}
+
+const ClientUploadProtocol = "native-v1"
+func ClientUploadRemoteEnabled(d Driver) bool {
+ r,ok:=d.(ClientUploadRemote)
+ return ok&&r.ClientUploadEnabled()
 }

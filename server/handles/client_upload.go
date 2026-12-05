@@ -3,14 +3,13 @@ package handles
 import (
  "context"
  "crypto/rand"
- "crypto/sha256"
  "encoding/base64"
  "encoding/hex"
  "errors"
  "fmt"
- "io"
  "net/url"
- "os"
+ "net/http"
+ "strconv"
  stdpath "path"
  "strings"
  "sync"
@@ -19,10 +18,10 @@ import (
  "github.com/OpenListTeam/OpenList/v4/internal/conf"
  "github.com/OpenListTeam/OpenList/v4/internal/driver"
  "github.com/OpenListTeam/OpenList/v4/internal/errs"
- "github.com/OpenListTeam/OpenList/v4/internal/fs"
  "github.com/OpenListTeam/OpenList/v4/internal/model"
  "github.com/OpenListTeam/OpenList/v4/internal/op"
- "github.com/OpenListTeam/OpenList/v4/internal/stream"
+ "github.com/OpenListTeam/OpenList/v4/internal/multipart"
+ "github.com/OpenListTeam/OpenList/v4/internal/setting"
  "github.com/OpenListTeam/OpenList/v4/pkg/utils"
  "github.com/OpenListTeam/OpenList/v4/server/common"
  "github.com/gin-gonic/gin"
@@ -46,16 +45,20 @@ type clientGrant struct {
  // Each destination is bound to its current mount/storage ID.
  StorageIDs []uint
  Finish bool
+ mu sync.Mutex
+ Used bool
+ SessionID string
+ StartBy time.Time
 }
 
 type clientGrantStore struct {
  mu sync.Mutex
- grants map[string]clientGrant
+ grants map[string]*clientGrant
 }
 
-var clientGrants = clientGrantStore{grants:make(map[string]clientGrant)}
+var clientGrants = clientGrantStore{grants:make(map[string]*clientGrant)}
 
-func (s *clientGrantStore) issue(g clientGrant, now time.Time) (string,error) {
+func (s *clientGrantStore) issue(g *clientGrant, now time.Time) (string,error) {
  var secret [32]byte
  if _,err:=rand.Read(secret[:]);err!=nil{return "",err}
  key:=base64.RawURLEncoding.EncodeToString(secret[:])
@@ -65,19 +68,21 @@ func (s *clientGrantStore) issue(g clientGrant, now time.Time) (string,error) {
  s.grants[key]=g
  return key,nil
 }
-func (s *clientGrantStore) take(key string, finish bool, owner uint, now time.Time)(clientGrant,error){
+func (s *clientGrantStore) take(key string, finish bool, owner uint, now time.Time)(*clientGrant,error){
  s.mu.Lock();defer s.mu.Unlock()
  g,ok:=s.grants[key]
  if !ok||!now.Before(g.Expires)||g.Finish!=finish||(finish&&g.UserID!=owner){
-  return clientGrant{},errors.New("invalid or expired upload capability")
+  return nil,errors.New("invalid or expired upload capability")
  }
- delete(s.grants,key)
+ if finish{delete(s.grants,key)}
  return g,nil
 }
 
 func validClientSpec(s driver.ClientUploadSpec) bool {
- b,e:=hex.DecodeString(s.SHA256)
- return s.Size>=0 && s.Size<1<<50 && e==nil && len(b)==sha256.Size
+ if s.Size<0||s.Size>=1<<50{return false}
+ switch s.Method{case "stream","form":case "multipart":if s.Size==0||s.AsTask{return false};default:return false}
+ for _,h:=range []struct{v string;n int}{{s.SHA256,32},{s.SHA1,20},{s.MD5,16}}{if h.v!=""{b,e:=hex.DecodeString(h.v);if e!=nil||len(b)!=h.n{return false}}}
+ return true
 }
 
 func clientRequest(c *gin.Context)(*model.User,string,string,driver.ClientUploadSpec,error){
@@ -89,8 +94,9 @@ func clientRequest(c *gin.Context)(*model.User,string,string,driver.ClientUpload
  }
  full,err:=user.JoinPath(raw)
  if err!=nil{return user,"","",spec,err}
+ c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,16<<10)
  if err=c.ShouldBindJSON(&spec);err!=nil||!validClientSpec(spec){
-  return user,"","",spec,errors.New("client upload requires file size and SHA-256")
+  return user,"","",spec,errors.New("invalid native upload method, size or hashes")
  }
  spec.SHA256=strings.ToLower(spec.SHA256)
  if shouldIgnoreSystemFile(stdpath.Base(full)){return user,"","",spec,errs.IgnoredSystemFile}
@@ -98,7 +104,7 @@ func clientRequest(c *gin.Context)(*model.User,string,string,driver.ClientUpload
  meta,err:=op.GetNearestMeta(stdpath.Dir(full))
  if err!=nil&&!errors.Is(err,errs.MetaNotFound){return user,"","",spec,err}
  if !common.CanAccess(user,meta,stdpath.Dir(full),c.GetHeader("Password")){return user,"","",spec,errs.PermissionDenied}
- if shouldGenerateUploadSeed(c,stdpath.Dir(full)){return user,"","",spec,errors.New("client direct upload does not support seed sidecars; select Stream")}
+ 
  return user,raw,full,spec,nil
 }
 
@@ -110,17 +116,20 @@ func clientWriteAllowed(user *model.User,dir string)error{
  return nil
 }
 
-func clientTarget(ctx context.Context,dir,name string,spec driver.ClientUploadSpec)(driver.Driver,string,error){
+func clientTarget(ctx context.Context,dir,name string,spec driver.ClientUploadSpec,checkOverwrite bool)(driver.Driver,string,error){
  full:=stdpath.Join(dir,name)
  parentMount,err:=op.GetStorageVirtualMountPath(dir)
  if err!=nil{return nil,"",err}
  fileMount,err:=op.GetStorageVirtualMountPath(full)
  if err!=nil{return nil,"",err}
  if parentMount!=fileMount{return nil,"",errors.New("upload cannot replace a mount point")}
+ count:=0
+ for _,candidate:=range op.GetAllStorages(){if utils.FixAndCleanPath(utils.GetActualMountPath(candidate.GetStorage().MountPath))==parentMount{count++}}
+ if count!=1{return nil,"",errors.New("direct upload requires a non-balanced mount")}
  st,actual,err:=op.GetStorageAndActualPath(dir)
  if err!=nil{return nil,"",err}
  if st.Config().NoUpload||st.Config().OnlyIndices{return nil,"",errs.UploadNotSupported}
- if !spec.Overwrite{
+ if checkOverwrite&&!spec.Overwrite{
   obj,e:=op.GetUnwrap(ctx,st,stdpath.Join(actual,name))
   if e!=nil&&!errs.IsObjectNotFound(e){return nil,"",e}
   if obj!=nil{return nil,"",errors.New("file exists")}
@@ -128,21 +137,23 @@ func clientTarget(ctx context.Context,dir,name string,spec driver.ClientUploadSp
  return st,actual,nil
 }
 
-func makeClientGrant(user *model.User,raw,full string,spec driver.ClientUploadSpec,dirs []string,ids []uint,finish bool)clientGrant{
- ttl:=clientTicketTTL;if finish{ttl=clientFinishTTL}
- return clientGrant{Expires:time.Now().Add(ttl),UserID:user.ID,Username:user.Username,PwdTS:user.PwdTS,RequestPath:raw,AuthPath:full,Spec:spec,Dirs:dirs,StorageIDs:ids,Name:stdpath.Base(full),Finish:finish}
+func makeClientGrant(user *model.User,raw,full string,spec driver.ClientUploadSpec,dirs []string,ids []uint,finish bool)*clientGrant{
+ ttl:=clientTicketTTL;if finish||spec.Method=="multipart"{ttl=clientFinishTTL}
+ return &clientGrant{Expires:time.Now().Add(ttl),StartBy:time.Now().Add(clientTicketTTL),UserID:user.ID,Username:user.Username,PwdTS:user.PwdTS,RequestPath:raw,AuthPath:full,Spec:spec,Dirs:dirs,StorageIDs:ids,Name:stdpath.Base(full),Finish:finish}
 }
 
 func ClientUploadTicket(c *gin.Context){
  user,raw,full,spec,err:=clientRequest(c)
  if err!=nil{common.ErrorResp(c,err,403);return}
  dir:=stdpath.Dir(full)
- st,_,err:=clientTarget(c.Request.Context(),dir,stdpath.Base(full),spec)
+ if spec.Method=="multipart"&&!setting.GetBool(conf.MultipartEnabled){common.ErrorStrResp(c,"multipart disabled on destination",400);return}
+ if shouldGenerateUploadSeed(c,dir){common.ErrorStrResp(c,"direct upload does not support seed sidecars",400);return}
+ st,_,err:=clientTarget(c.Request.Context(),dir,stdpath.Base(full),spec,true)
  if err!=nil{common.ErrorResp(c,err,400);return}
  token,err:=clientGrants.issue(makeClientGrant(user,raw,full,spec,[]string{dir},[]uint{st.GetStorage().ID},false),time.Now())
  if err!=nil{common.ErrorResp(c,err,503);return}
  c.Header("Cache-Control","no-store")
- common.SuccessResp(c,driver.ClientUploadTarget{Token:token})
+ common.SuccessResp(c,driver.ClientUploadTarget{Token:token,Protocol:driver.ClientUploadProtocol})
 }
 
 func ClientUploadPlan(c *gin.Context){
@@ -150,10 +161,12 @@ func ClientUploadPlan(c *gin.Context){
  if err!=nil{common.ErrorResp(c,err,403);return}
  ctx:=c.Request.Context()
  dir,name:=stdpath.Dir(full),stdpath.Base(full)
- st,actual,err:=clientTarget(ctx,dir,name,spec)
+ st,actual,err:=op.GetStorageAndActualPath(dir)
  if err!=nil{common.ErrorResp(c,err,400);return}
  capability,ok:=st.(driver.ClientUploadCapability)
- if !ok||!capability.ClientUploadEnabled(){common.ErrorStrResp(c,"client direct upload is not enabled",400);return}
+ if !ok||!capability.ClientUploadEnabled()||shouldGenerateUploadSeed(c,dir){common.SuccessResp(c);return}
+ st,actual,err=clientTarget(ctx,dir,name,spec,true)
+ if err!=nil{common.ErrorResp(c,err,400);return}
  paths:=[]string{dir}
  var extra []string
  if planner,ok:=st.(driver.ClientUploadPlanner);ok{
@@ -171,93 +184,106 @@ func ClientUploadPlan(c *gin.Context){
  resolved:=make([]destination,0,len(paths))
  seen:=make(map[string]bool)
  for _,p:=range paths{
-  target,a,e:=clientTarget(ctx,p,name,spec)
+  target,a,e:=clientTarget(ctx,p,name,spec,true)
   if e!=nil{common.ErrorResp(c,e,400);return}
   if _,nested:=target.(driver.ClientUploadPlanner);nested{common.ErrorStrResp(c,"nested local Alias is not supported by client direct upload; select Stream",400);return}
-  if shouldGenerateUploadSeed(c,p){common.ErrorStrResp(c,"client direct upload does not support seed sidecars; select Stream",400);return}
+  if shouldGenerateUploadSeed(c,p){common.SuccessResp(c);return}
   key:=op.Key(target,a)
   if seen[key]{common.ErrorStrResp(c,"duplicate client upload destination",400);return}
   seen[key]=true
   resolved=append(resolved,destination{p,a,target})
  }
+ directCount:=0
+ for _,d:=range resolved{if driver.ClientUploadRemoteEnabled(d.storage){directCount++}}
+ if directCount==0{common.SuccessResp(c);return}
  targets:=make([]driver.ClientUploadTarget,0,len(paths))
- var local []string
- var localIDs []uint
- // Grant all destinations before any browser data is sent. A failure here
- // cannot partially upload files (unused tickets simply expire).
- for _,d:=range resolved{
-  if remote,ok:=d.storage.(driver.ClientUploadRemote);ok{
+ for i,d:=range resolved{
+  label:=fmt.Sprintf("Target %d",i+1)
+  if remote,ok:=d.storage.(driver.ClientUploadRemote);ok&&remote.ClientUploadEnabled(){
    t,e:=remote.RequestClientUploadTicket(ctx,d.actual,name,spec)
    if e!=nil{common.ErrorResp(c,e,400);return}
-   t.Label=d.path
-   targets=append(targets,t)
+   t.Label=label;targets=append(targets,t)
   }else{
-   local=append(local,d.path)
-   localIDs=append(localIDs,d.storage.GetStorage().ID)
+   token,e:=clientGrants.issue(makeClientGrant(user,raw,full,spec,[]string{d.path},[]uint{d.storage.GetStorage().ID},false),time.Now())
+   if e!=nil{common.ErrorResp(c,e,503);return}
+   targets=append(targets,driver.ClientUploadTarget{Token:token,Label:label,Protocol:driver.ClientUploadProtocol})
   }
- }
- if len(local)>0{
-  token,e:=clientGrants.issue(makeClientGrant(user,raw,full,spec,local,localIDs,false),time.Now())
-  if e!=nil{common.ErrorResp(c,e,503);return}
-  targets=append(targets,driver.ClientUploadTarget{Token:token,Label:strings.Join(local,", ")})
  }
  cachePaths:=append(append([]string(nil),paths...),extra...)
  finish,e:=clientGrants.issue(makeClientGrant(user,raw,full,spec,cachePaths,nil,true),time.Now())
  if e!=nil{common.ErrorResp(c,e,503);return}
  c.Header("Cache-Control","no-store")
- common.SuccessResp(c,gin.H{"targets":targets,"finish":finish})
+ common.SuccessResp(c,gin.H{"targets":targets,"finish":finish,"protocol":driver.ClientUploadProtocol})
 }
 
-func copyClientFile(dst io.Writer,src io.Reader,spec driver.ClientUploadSpec)(int64,error){
- hash:=sha256.New()
- n,err:=io.Copy(io.MultiWriter(dst,hash),io.LimitReader(src,spec.Size+1))
- if err!=nil{return n,err}
- if n!=spec.Size{return n,fmt.Errorf("file size mismatch: expected %d, received %d",spec.Size,n)}
- if !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)),spec.SHA256){return n,errors.New("SHA-256 mismatch")}
- return n,nil
+const grantContextKey="native-upload-grant"
+func grantFromContext(c *gin.Context)*clientGrant{v,_:=c.Get(grantContextKey);g,_:=v.(*clientGrant);return g}
+func clientResolvedPath(c *gin.Context,user *model.User,raw string)(string,error){
+ if g:=grantFromContext(c);g!=nil{return stdpath.Join(g.Dirs[0],g.Name),nil}
+ return user.JoinPath(raw)
 }
-
-func ClientUploadBody(c *gin.Context){
- // No path or credentials supplied by the browser can change this grant.
- // Consuming a capability before the body read prevents concurrent replay.
+func clientFormSizeOK(c *gin.Context,size int64)bool{g:=grantFromContext(c);return g==nil||g.Spec.Size==size}
+func authorizeClientUpload(c *gin.Context,method string)(*clientGrant,*model.User,bool){
  g,err:=clientGrants.take(c.GetHeader("Authorization"),false,0,time.Now())
- if err!=nil{common.ErrorResp(c,err,401);return}
+ if err!=nil||g.Spec.Method!=method||len(g.Dirs)!=1||len(g.StorageIDs)!=1{common.ErrorStrResp(c,"invalid upload capability or method",401);return nil,nil,false}
  user,err:=op.GetUserByName(g.Username)
- if err!=nil||user==nil||user.ID!=g.UserID||user.PwdTS!=g.PwdTS{
-  common.ErrorResp(c,errs.PermissionDenied,403);return
- }
+ if err!=nil||user==nil||user.ID!=g.UserID||user.PwdTS!=g.PwdTS{common.ErrorResp(c,errs.PermissionDenied,403);return nil,nil,false}
  full,err:=user.JoinPath(g.RequestPath)
- if err!=nil||full!=g.AuthPath{common.ErrorResp(c,errs.PermissionDenied,403);return}
- if err=clientWriteAllowed(user,stdpath.Dir(full));err!=nil{common.ErrorResp(c,err,403);return}
+ if err!=nil||full!=g.AuthPath{common.ErrorResp(c,errs.PermissionDenied,403);return nil,nil,false}
+ if err=clientWriteAllowed(user,stdpath.Dir(full));err!=nil{common.ErrorResp(c,err,403);return nil,nil,false}
  common.GinAppendValues(c,conf.UserKey,user)
- ctx:=c.Request.Context()
- if c.Request.ContentLength>=0&&c.Request.ContentLength!=g.Spec.Size{common.ErrorStrResp(c,"Content-Length mismatch",400);return}
- for i,p:=range g.Dirs{
-  st,_,e:=clientTarget(ctx,p,g.Name,g.Spec)
-  if e!=nil||st.GetStorage().ID!=g.StorageIDs[i]{common.ErrorStrResp(c,"upload destination changed or is no longer writable",409);return}
- }
- tmp,e:=os.CreateTemp(conf.Conf.TempDir,"client-upload-*")
- if e!=nil{common.ErrorResp(c,e,500);return}
- defer func(){_ = tmp.Close();_ = os.Remove(tmp.Name())}()
- log.Infof("client upload: receiving %q (%d bytes)",g.Name,g.Spec.Size)
- if _,e=copyClientFile(tmp,c.Request.Body,g.Spec);e!=nil{common.ErrorResp(c,e,400);return}
- if _,e=tmp.Seek(0,io.SeekStart);e!=nil{common.ErrorResp(c,e,500);return}
- // Check again after receiving the file: no-overwrite and changed mounts
- // must not be silently ignored during long transfers.
- for i,p:=range g.Dirs{
-  st,_,e:=clientTarget(ctx,p,g.Name,g.Spec)
-  if e!=nil||st.GetStorage().ID!=g.StorageIDs[i]{common.ErrorStrResp(c,"upload destination changed or file already exists",409);return}
- }
- modified:=time.UnixMilli(g.Spec.Modified)
- if g.Spec.Modified<=0{modified=time.Now()}
- s:=&stream.FileStream{Ctx:ctx,Obj:&model.Object{Name:g.Name,Size:g.Spec.Size,Modified:modified,HashInfo:utils.NewHashInfoByMap(map[*utils.HashType]string{utils.SHA256:g.Spec.SHA256})},Reader:tmp,Mimetype:utils.GetMimeType(g.Name)}
- defer s.Close()
- log.Infof("client upload: verified %q; writing to %d destination(s)",g.Name,len(g.Dirs))
- if len(g.Dirs)==1{err=fs.PutDirectly(ctx,g.Dirs[0],s)}else{err=fs.FanoutUpload(ctx,"Client Direct",g.Dirs,s,nil,4)}
- if err!=nil{common.ErrorResp(c,err,500);return}
- log.Infof("client upload: completed %q",g.Name)
- common.SuccessResp(c)
+ st,_,err:=clientTarget(c.Request.Context(),g.Dirs[0],g.Name,g.Spec,false)
+ if err!=nil||st.GetStorage().ID!=g.StorageIDs[0]{common.ErrorStrResp(c,"upload destination changed",409);return nil,nil,false}
+ c.Set(grantContextKey,g);c.Header("Cache-Control","no-store")
+ return g,user,true
 }
+func setClientUploadHeaders(c *gin.Context,g *clientGrant){
+ h:=c.Request.Header
+ h.Set("File-Path",url.PathEscape(g.RequestPath))
+ h.Set("Overwrite",strconv.FormatBool(g.Spec.Overwrite))
+ h.Set("As-Task",strconv.FormatBool(g.Spec.AsTask))
+ h.Set("X-File-Size",strconv.FormatInt(g.Spec.Size,10))
+ h.Set("Last-Modified",strconv.FormatInt(g.Spec.Modified,10))
+ for _,k:=range []string{"X-Seed-Sidecars","X-Seed-Format","X-Seed-Hash-Matrix","X-Seed-Piece-Size","X-File-Md5","X-File-Sha1","X-File-Sha256"}{h.Del(k)}
+ h.Set("X-Generate-Seed","off")
+ if g.Spec.MD5!=""{h.Set("X-File-Md5",g.Spec.MD5)}
+ if g.Spec.SHA1!=""{h.Set("X-File-Sha1",g.Spec.SHA1)}
+ if g.Spec.SHA256!=""{h.Set("X-File-Sha256",g.Spec.SHA256)}
+}
+func claimClientSingle(c *gin.Context,g *clientGrant)bool{
+ g.mu.Lock();defer g.mu.Unlock()
+ if g.Used||!time.Now().Before(g.StartBy){common.ErrorStrResp(c,"upload ticket already used or expired",401);return false}
+ g.Used=true;return true
+}
+func ClientUploadStream(c *gin.Context){
+ g,_,ok:=authorizeClientUpload(c,"stream");if !ok{return}
+ if c.Request.ContentLength!=g.Spec.Size{common.ErrorStrResp(c,"Content-Length mismatch",400);return}
+ if !claimClientSingle(c,g){return}
+ setClientUploadHeaders(c,g);log.Infof("native direct stream upload: %q (%d bytes)",g.Name,g.Spec.Size);FsStream(c)
+}
+func ClientUploadForm(c *gin.Context){
+ g,_,ok:=authorizeClientUpload(c,"form");if !ok{return}
+ if !claimClientSingle(c,g){return}
+ c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,g.Spec.Size+(1<<20))
+ setClientUploadHeaders(c,g);log.Infof("native direct form upload: %q (%d bytes)",g.Name,g.Spec.Size);FsForm(c)
+}
+func ClientUploadMultipartInit(c *gin.Context){
+ g,user,ok:=authorizeClientUpload(c,"multipart");if !ok{return}
+ g.mu.Lock();defer g.mu.Unlock()
+ if g.SessionID!=""{snap,err:=multipart.DefaultManager.Status(user,g.SessionID);if err!=nil{common.ErrorResp(c,err,multipartErrCode(err));return};common.SuccessResp(c,MultipartInitResp{SessionSnapshot:snap,Resumed:true});return}
+ if g.Used||!time.Now().Before(g.StartBy){common.ErrorStrResp(c,"multipart ticket expired",401);return}
+ setClientUploadHeaders(c,g);log.Infof("native direct multipart upload: %q (%d bytes)",g.Name,g.Spec.Size);MultipartInit(c)
+}
+func authorizeClientSession(c *gin.Context,status bool)bool{
+ g,_,ok:=authorizeClientUpload(c,"multipart");if !ok{return false}
+ id:=c.GetHeader("X-Upload-Id");if status{id=c.Query("upload_id")}
+ g.mu.Lock();allowed:=id!=""&&g.SessionID==id;g.mu.Unlock()
+ if !allowed{common.ErrorStrResp(c,"upload capability is not valid for this session",403);return false};return true
+}
+func ClientUploadMultipartChunk(c *gin.Context){if authorizeClientSession(c,false){MultipartChunk(c)}}
+func ClientUploadMultipartComplete(c *gin.Context){if authorizeClientSession(c,false){MultipartComplete(c)}}
+func ClientUploadMultipartStatus(c *gin.Context){if authorizeClientSession(c,true){MultipartStatus(c)}}
+func ClientUploadMultipartAbort(c *gin.Context){if authorizeClientSession(c,false){MultipartAbort(c)}}
 
 func ClientUploadFinish(c *gin.Context){
  user:=c.Request.Context().Value(conf.UserKey).(*model.User)

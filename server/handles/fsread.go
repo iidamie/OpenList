@@ -113,6 +113,7 @@ func FsList(c *gin.Context, req *ListReq, user *model.User) {
 		provider = storage.GetStorage().Driver
 		if canWriteContentAtPath {
 			directUploadTools = op.GetDirectUploadTools(storage)
+ if user.IsGuest(){filtered:=directUploadTools[:0];for _,tool:=range directUploadTools{if tool!="OpenListDirect"{filtered=append(filtered,tool)}};directUploadTools=filtered}
 		}
 	}
 	common.SuccessResp(c, FsListResp{
